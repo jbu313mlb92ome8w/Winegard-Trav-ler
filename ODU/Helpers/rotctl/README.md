@@ -15,6 +15,10 @@ While using the dcmc menu does allow for both elevation and azimuth moves to be 
 - QC_TOLERANCE_DEG = My attempt at doing some QC on the positions being processed.
 - EL_CONCURRENT_MAX_DEG = Elevation maximum degree difference before triggering START_GAP_SEC delay. Max is 14.9 degrees, anything over will trigger elevation motor stall.
 - START_GAP_SEC = Time delay for large continuous movements. Min is 1.1 seconds.
+- SAFE_POWER = False/True to completely run elevation motor first then azimuth motor for 14.9°+ moves only. Smaller movements still run together.
+- SAFE_POLL_MAX / SAFE_POLL_INTERVAL = Timeout seconds before azimuth motor runs anyway. Defaults of 240 and 0.25 are more than generous to make sure elevation movement is complete.
+- SAFE_POLL_MAX = Only applies if SAFE_POWER/--safe is used. How many times to check if elevation motor is done moving.
+- SAFE_POLL_INTERVAL = Only applies if SAFE_POWER/--safe is used. How often to check if elevation motor is done moving. 
 - SETTLE = serial command delay.
 - PARK_AZ_DEG = Azimuth park position when no commands have been received after IDLE_PARK_SEC is met. Flag needed.
 - PARK_EL_DEG = Elevation park position when no commands have been received after IDLE_PARK_SEC is met. Flag needed.
