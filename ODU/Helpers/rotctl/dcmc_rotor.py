@@ -20,10 +20,10 @@ EL_MIN_DEG = -5.0
 EL_MAX_DEG = 94.0
 
 ##### Tier 2 - Position Behavior: Tracking Feel and Idle Behavior
-DEADBAND_DEG = 0.5
+DEADBAND_DEG = 0.25
 QC_TOLERANCE_DEG = 3.0
-PARK_AZ_DEG = 0
-PARK_EL_DEG = 0
+PARK_AZ_DEG = 5.0
+PARK_EL_DEG = 20.0
 IDLE_PARK_SEC = 300
 SK_ZERO_ANGLE = 0
 ZERO_SK_ON_START = True
