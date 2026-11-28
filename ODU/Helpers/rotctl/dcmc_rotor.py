@@ -12,35 +12,36 @@ import time
 from datetime import datetime, timezone
 
 # ---------------- [CONFIG] ----------------
-# WARNING: 'v' and 'pwm' commands melted a photoMOSFET on a unit; never add them to DCMC_ALLOWED.
-DCMC_ALLOWED = {"p", "s", "i", "t"}
-# true north heading.
+##### Tier 1 - Pointing Geometry: Tuned per Install, Most Likely to Change
 HEADING_DEG = 5.0
 AZ_MIN_DEG = 5.0
 AZ_MAX_DEG = 445.0
 EL_MIN_DEG = -5.0
 EL_MAX_DEG = 94.0
+
+##### Tier 2 - Position Behavior: Tracking Feel and Idle Behavior
 DEADBAND_DEG = 0.5
 QC_TOLERANCE_DEG = 3.0
-# 14.9 is tested max that can be used; probably firmware limited to trigger stall on 15+.
-EL_CONCURRENT_MAX_DEG = 14.5
-# 1.1 is tested min that can be used. increase if stalling occurs.
-START_GAP_SEC = 1.1
-# Completely run el motor first then az motor
-SAFE_POWER = False
-# SAFE_POLL_MAX / SAFE_POLL_INTERVAL = Timeout seconds before az motor runs anyways
-SAFE_POLL_MAX = 240
-SAFE_POLL_INTERVAL = 0.25
-SETTLE = 0.1
 PARK_AZ_DEG = 0
 PARK_EL_DEG = 0
 IDLE_PARK_SEC = 300
+SK_ZERO_ANGLE = 0
+ZERO_SK_ON_START = True
+
+##### Tier 3 - Stall Avoidance: Measured Limits, Change Only if Stalling Occurs
+EL_CONCURRENT_MAX_DEG = 14.5
+START_GAP_SEC = 1.1
+SAFE_POWER = False
+SAFE_POLL_INTERVAL = 0.5
+SAFE_POLL_MAX = 240
+
+##### Tier 4 - Protocol Internals: Do NOT Edit Without Running the Test Campaigns
+DCMC_ALLOWED = {"p", "s", "i", "t"}
 MOTOR_AZ = 0
 MOTOR_EL = 1
 MOTOR_SK = 2
-SK_ZERO_ANGLE = 0
-ZERO_SK_ON_START = True
 EL_STEPS_TO_PKG = {20800: "lg", 10750: "sm"}
+SETTLE = 0.1
 INFO_STRING = "dcmc_rotor Winegard Trav'ler via dcmc (rotctld emulation)"
 
 def stamp():
