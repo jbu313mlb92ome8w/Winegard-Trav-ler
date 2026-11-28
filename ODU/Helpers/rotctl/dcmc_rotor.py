@@ -367,9 +367,10 @@ class RotorServer:
         return False
 
     def _issue_dual(self, steps_az, steps_el, target_el, el_start):
-        # safe mode: el runs to completion before az is touched; otherwise el first, timed defer for bottom-band climbs
+        # safe mode waits for el completion only on the move class that triggers the defer;
+        # otherwise timed defer for bottom-band climbs, everything else concurrent
         goto_steps(self.ser, MOTOR_EL, steps_el, self.verbose)
-        if self.safe:
+        if self.safe and el_start <= EL_CONCURRENT_MAX_DEG and (target_el - el_start) > EL_CONCURRENT_MAX_DEG:
             ok = self._wait_el_complete()
             log("SAFE: el %s; issuing az" % ("complete" if ok else "TIMEOUT after %d polls" % SAFE_POLL_MAX))
             goto_steps(self.ser, MOTOR_AZ, steps_az, self.verbose)
