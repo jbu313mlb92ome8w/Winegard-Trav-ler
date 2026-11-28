@@ -22,8 +22,8 @@ EL_MAX_DEG = 94.0
 ##### Tier 2 - Position Behavior: Tracking Feel and Idle Behavior
 DEADBAND_DEG = 0.25
 QC_TOLERANCE_DEG = 3.0
-PARK_AZ_DEG = 5.0
-PARK_EL_DEG = 20.0
+PARK_AZ_DEG = 5
+PARK_EL_DEG = 15.0
 IDLE_PARK_SEC = 300
 SK_ZERO_ANGLE = 0
 ZERO_SK_ON_START = True
@@ -353,6 +353,8 @@ class RotorServer:
         ang_az = self.tables["az"].steps_to_angle(pos["az"])
         ang_el = self.tables["el"].steps_to_angle(pos["el"])
         self.last_mount_az = ang_az if ang_az is not None else AZ_MIN_DEG
+        self.last_cmd_az = self.last_mount_az
+        self.last_cmd_el = ang_el if ang_el is not None else 0.0
         log("seed: az steps=%d (%.2f deg), el steps=%d (%.2f deg)" % (
             pos["az"], ang_az if ang_az is not None else float("nan"),
             pos["el"], ang_el if ang_el is not None else float("nan")))
@@ -400,6 +402,9 @@ class RotorServer:
             log("PARK: requested (%s) but park position outside table domain" % reason)
             return
         self._issue_dual(steps_az, steps_el, self.park_el, self._last_el_deg())
+        if self._pending_az is not None:
+            time.sleep(max(0.0, START_GAP_SEC - (time.time() - self._defer_time)))
+            self._release_pending_az()
         self.last_cmd_az = self.park_az
         self.last_cmd_el = self.park_el
         self.parked = True
