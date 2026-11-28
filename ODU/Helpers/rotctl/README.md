@@ -5,30 +5,38 @@ The .csv files are required for operation. They are a part of ensuring safe move
 While using the dcmc menu does allow for both elevation and azimuth moves to be done at the same time there appears to be a hard limit of 14.9° max elevation before triggering an elevation motor stall. This script accounts for that limitation by adding a delay between sending the elevation and azimuth movements, only if that criteria is met. The lowest delay I was able to find that worked is 1.1 seconds; this may also be a firmware limitation. If you encounter elevation motor stall events or find that the elevation does not move during 15°+ elevation movements trying increasing the `START_GAP_SEC` variable. As far as I know, this limitation only applies to going to a home/park position or positioning for another pass; either are not time sensitive events and the delay does not matter.<br>
 
 #### Config
-- DCMC_ALLOWED = {"p", "s", "i", "t"} = Safeguard to make sure no other dcmc commands can be run. Don't change.
+##### Tier 1 - Pointing Geometry: Tuned per Install, Most Likely to Change
 - HEADING_DEG = True north heading. All azimuths are calculated with this. 
 - AZ_MIN_DEG = Safeguard minimum azimuth degree. Must also be in atos csv file to go to value.
 - AZ_MAX_DEG = Safeguard maximum azimuth degree. Must also be in atos csv file to go to value.
 - EL_MIN_DEG = Safeguard minimum elevation degree. Must also be in atos csv file to go to value.
 - EL_MAX_DEG = Safeguard maximum elevation degree. Must also be in atos csv file to go to value.
+
+##### Tier 2 - Position Behavior: Tracking Feel and Idle Behavior
 - DEADBAND_DEG = Incremental degrees to go to.
 - QC_TOLERANCE_DEG = My attempt at doing some QC on the positions being processed.
+- PARK_AZ_DEG = Azimuth park position when no commands have been received after IDLE_PARK_SEC is met. Flag needed.
+- PARK_EL_DEG = Elevation park position when no commands have been received after IDLE_PARK_SEC is met. Flag needed.
+- IDLE_PARK_SEC = Time to wait until moving to park position.
+- SK_ZERO_ANGLE = Useful if using an antenna that requires an offset from 0 position.
+- ZERO_SK_ON_START = True/False to enable setting the skew at every script start. It doesn't take much to manually/hand move/wind to change skew motor position.
+
+##### Tier 3 - Stall Avoidance: Measured Limits, Change Only if Stalling Occurs
 - EL_CONCURRENT_MAX_DEG = Elevation maximum degree difference before triggering START_GAP_SEC delay. Max is 14.9 degrees, anything over will trigger elevation motor stall.
 - START_GAP_SEC = Time delay for large continuous movements. Min is 1.1 seconds.
 - SAFE_POWER = False/True to completely run elevation motor first then azimuth motor for 14.9°+ moves only. Smaller movements still run together.
 - SAFE_POLL_MAX / SAFE_POLL_INTERVAL = Timeout seconds before azimuth motor runs anyway. Defaults of 240 and 0.25 are more than generous to make sure elevation movement is complete.
 - SAFE_POLL_MAX = Only applies if SAFE_POWER/--safe is used. How many times to check if elevation motor is done moving.
 - SAFE_POLL_INTERVAL = Only applies if SAFE_POWER/--safe is used. How often to check if elevation motor is done moving. 
-- SETTLE = serial command delay.
-- PARK_AZ_DEG = Azimuth park position when no commands have been received after IDLE_PARK_SEC is met. Flag needed.
-- PARK_EL_DEG = Elevation park position when no commands have been received after IDLE_PARK_SEC is met. Flag needed.
-- IDLE_PARK_SEC = Time to wait until moving to park position.
-- MOTOR_AZ = Azimuth motor number. Feeds several features. Don't change.
-- MOTOR_EL = Elevation motor number. Feeds several features. Don't change.
-- MOTOR_SK = Skew motor number. Feeds several features. Don't change.
-- SK_ZERO_ANGLE = Useful if using an antenna that requires an offset from 0 position.
-- ZERO_SK_ON_START = True/False to enable setting the skew at every script start. It doesn't take much to manually change skew motor position.
-- EL_STEPS_TO_PKG = {20800: "lg", 10750: "sm"} = Used to determine is what Trav'ler elevation motors are present. Feeds several features. Don't change.
+
+##### Tier 4 - Protocol Internals: Do NOT Edit Without Running the Test Campaigns
+- DCMC_ALLOWED = {"p", "s", "i", "t"} = Safeguard to make sure no other dcmc commands can be run.
+- MOTOR_AZ = Azimuth motor number. Feeds several features.
+- MOTOR_EL = Elevation motor number. Feeds several features.
+- MOTOR_SK = Skew motor number. Feeds several features.
+- EL_STEPS_TO_PKG = {20800: "lg", 10750: "sm"} = Used to determine is what Trav'ler elevation motors are present. Feeds several features.
+- SETTLE = Serial command delay.
+- INFO_STRING = Blurb at script start.
 
 #### Safeguards
 Multiple layers of safeguards have been implemented, even at the cost of some VERY minor increased processing.
