@@ -11,6 +11,7 @@ While using the dcmc menu does allow for both elevation and azimuth moves to be 
 - AZ_MAX_DEG = Safeguard maximum azimuth degree. Must also be in atos csv file to go to value.
 - EL_MIN_DEG = Safeguard minimum elevation degree. Must also be in atos csv file to go to value.
 - EL_MAX_DEG = Safeguard maximum elevation degree. Must also be in atos csv file to go to value.
+
 ##### Tier 2 - Position Behavior: Tracking Feel and Idle Behavior
 - DEADBAND_DEG = Incremental degrees to go to.
 - QC_TOLERANCE_DEG = My attempt at doing some QC on the positions being processed.
@@ -19,6 +20,7 @@ While using the dcmc menu does allow for both elevation and azimuth moves to be 
 - IDLE_PARK_SEC = Time to wait until moving to park position.
 - SK_ZERO_ANGLE = Useful if using an antenna that requires an offset from 0 position.
 - ZERO_SK_ON_START = True/False to enable setting the skew at every script start. It doesn't take much to manually/hand move/wind to change skew motor position.
+
 ##### Tier 3 - Stall Avoidance: Measured Limits, Change Only if Stalling Occurs
 - EL_CONCURRENT_MAX_DEG = Elevation maximum degree difference before triggering START_GAP_SEC delay. Max is 14.9 degrees, anything over will trigger elevation motor stall.
 - START_GAP_SEC = Time delay for large continuous movements. Min is 1.1 seconds.
@@ -26,6 +28,7 @@ While using the dcmc menu does allow for both elevation and azimuth moves to be 
 - SAFE_POLL_MAX / SAFE_POLL_INTERVAL = Timeout seconds before azimuth motor runs anyway. Defaults of 240 and 0.25 are more than generous to make sure elevation movement is complete.
 - SAFE_POLL_MAX = Only applies if SAFE_POWER/--safe is used. How many times to check if elevation motor is done moving.
 - SAFE_POLL_INTERVAL = Only applies if SAFE_POWER/--safe is used. How often to check if elevation motor is done moving. 
+
 ##### Tier 4 - Protocol Internals: Do NOT Edit Without Running the Test Campaigns
 - DCMC_ALLOWED = {"p", "s", "i", "t"} = Safeguard to make sure no other dcmc commands can be run.
 - MOTOR_AZ = Azimuth motor number. Feeds several features.
