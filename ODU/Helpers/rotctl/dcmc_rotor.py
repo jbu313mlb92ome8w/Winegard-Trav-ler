@@ -21,16 +21,25 @@ AZ_MAX_DEG = 445.0
 EL_MIN_DEG = -5.0
 EL_MAX_DEG = 94.0
 DEADBAND_DEG = 0.5
+QC_TOLERANCE_DEG = 3.0
 # 14.9 is tested max that can be used; probably firmware limited to trigger stall on 15+.
 EL_CONCURRENT_MAX_DEG = 14.5
 # 1.1 is tested min that can be used. increase if stalling occurs.
 START_GAP_SEC = 1.1
+# Completely run el motor first then az motor
+SAFE_POWER = False
+# SAFE_POLL_MAX / SAFE_POLL_INTERVAL = Timeout seconds before az motor runs anyways
+SAFE_POLL_MAX = 240
+SAFE_POLL_INTERVAL = 0.25
 SETTLE = 0.1
-PARK_AZ_DEG = 167.7
-PARK_EL_DEG = 50.6
+PARK_AZ_DEG = 0
+PARK_EL_DEG = 0
 IDLE_PARK_SEC = 300
 MOTOR_AZ = 0
 MOTOR_EL = 1
+MOTOR_SK = 2
+SK_ZERO_ANGLE = 0
+ZERO_SK_ON_START = True
 EL_STEPS_TO_PKG = {20800: "lg", 10750: "sm"}
 INFO_STRING = "dcmc_rotor Winegard Trav'ler via dcmc (rotctld emulation)"
 
@@ -57,6 +66,7 @@ def parse_args():
     p.add_argument("-p", "--port", default=4533, type=int, help="TCP port to listen on (default 4533)")
     p.add_argument("--tables-dir", default="~/winegard/odu", help="directory holding the rsafe CSV tables (default ~/winegard/odu)")
     p.add_argument("--park", action="store_true", help="slew to the park position at startup before listening")
+    p.add_argument("--safe", action="store_true", help="force fully sequential az/el operation for this run (el finishes before az starts)")
     p.add_argument("--no-idle-park", action="store_true", help="disable automatic parking after client silence")
     p.add_argument("-v", "--verbose", action="store_true", help="echo raw serial traffic and dumps")
     return p.parse_args()
@@ -67,9 +77,10 @@ class MotorTable:
         self.motor = motor
         self.angles = [r[0] for r in rows]
         self.steps = [r[1] for r in rows]
-        mono = all(self.steps[i] < self.steps[i + 1] for i in range(len(self.steps) - 1))
-        if not mono or len(rows) < 2:
-            sys.exit("table audit failed for '%s': not strictly monotonic or too short" % motor)
+        angles_mono = all(self.angles[i] < self.angles[i + 1] for i in range(len(self.angles) - 1))
+        steps_mono = all(self.steps[i] <= self.steps[i + 1] for i in range(len(self.steps) - 1))
+        if not angles_mono or not steps_mono or len(rows) < 2:
+            sys.exit("table audit failed for '%s': angles not strictly monotonic, steps not non-decreasing, or too short" % motor)
 
     def angle_to_steps(self, angle):
         # forward conversion with linear interpolation between table rows
@@ -105,7 +116,7 @@ def load_tables(tables_dir, pkg, verbose):
         sys.exit("no table file matching %s" % pattern)
     if len(matches) > 1:
         log("WARNING: multiple table files found, using first of %s" % matches)
-    rows = {"az": [], "el": []}
+    rows = {"az": [], "el": [], "sk": []}
     with open(matches[0]) as fh:
         for rec in csv.DictReader(fh):
             if rec["motor"] in rows:
@@ -113,10 +124,11 @@ def load_tables(tables_dir, pkg, verbose):
     tables = {}
     for motor, recs in rows.items():
         tables[motor] = MotorTable(motor, recs)
-    log("tables loaded from %s: az %d rows (%g..%g), el %d rows (%g..%g)" % (
+    log("tables loaded from %s: az %d rows (%g..%g), el %d rows (%g..%g), sk %d rows (%g..%g)" % (
         matches[0],
         len(tables["az"].angles), tables["az"].angles[0], tables["az"].angles[-1],
-        len(tables["el"].angles), tables["el"].angles[0], tables["el"].angles[-1]))
+        len(tables["el"].angles), tables["el"].angles[0], tables["el"].angles[-1],
+        len(tables["sk"].angles), tables["sk"].angles[0], tables["sk"].angles[-1]))
     return tables
 
 # ---------------- [SERIAL] ----------------
@@ -199,7 +211,7 @@ def leave_dcmc(ser):
         pass
 
 def probe_package(ser, verbose):
-    # one 'i' dump identifies the el steps/rev and thereby the satellite package
+    # one 'i' dump identifies the el steps/rev (package) and skew steps/rev (skew math)
     send(ser, "i")
     buf = read_until(ser, "dcmc >", 3.0)
     if verbose:
@@ -214,8 +226,15 @@ def probe_package(ser, verbose):
     if el_spr not in EL_STEPS_TO_PKG:
         sys.exit("unrecognized el steps/rev %d; known: %s" % (el_spr, EL_STEPS_TO_PKG))
     pkg = EL_STEPS_TO_PKG[el_spr]
-    log("probe: el steps/rev=%d -> package=%s" % (el_spr, pkg))
-    return pkg
+    mt = re.search(r"Skew:(.*)", buf, re.S)
+    if not mt:
+        sys.exit("probe failed: no Skew section in 'i' output")
+    spr = re.search(r"steps/rev\s*=\s*(\d+)", mt.group(1))
+    if not spr:
+        sys.exit("probe failed: no steps/rev in Skew section")
+    sk_spr = int(spr.group(1))
+    log("probe: el steps/rev=%d -> package=%s, skew steps/rev=%d" % (el_spr, pkg, sk_spr))
+    return pkg, sk_spr
 
 # ---------------- [DCMC_OPS] ----------------
 class SessionLost(Exception):
@@ -268,6 +287,21 @@ def query_positions(ser, verbose):
         return None
     return pos
 
+STATUS_ENTRY_RE = re.compile(r"\[(\d)\]\s*Cmd\s+(Complete|In Progress)")
+
+def query_motor_status(ser, verbose):
+    # one 't' round trip yields per-motor Complete / In Progress, entries ordered az then el
+    send(ser, "t")
+    buf = read_until(ser, "dcmc >", 3.0)
+    if verbose:
+        log("status raw", raw=buf)
+    for marker in BOOT_MARKERS:
+        if marker in buf:
+            raise SessionLost("dcmc session lost; ODU rebooted or at root prompt")
+    found = STATUS_ENTRY_RE.findall(buf)
+    return {"az": found[0][1] if len(found) > 0 else None,
+            "el": found[1][1] if len(found) > 1 else None}
+
 def goto_steps(ser, motor, steps, verbose):
     # dcmc accepts one motor per command; az and el are issued as separate writes
     send(ser, "p %d %d" % (motor, steps))
@@ -292,7 +326,7 @@ def unwrap_az(client_az, last_mount_az):
 
 # ---------------- [ROTOR_PROTOCOL] ----------------
 class RotorServer:
-    def __init__(self, ser, tables, verbose, park_az=None, park_el=None, idle_park_sec=IDLE_PARK_SEC):
+    def __init__(self, ser, tables, verbose, park_az=None, park_el=None, idle_park_sec=IDLE_PARK_SEC, safe=False):
         self.ser = ser
         self.tables = tables
         self.verbose = verbose
@@ -307,6 +341,7 @@ class RotorServer:
         self._pending_az = None
         self._defer_time = 0.0
         self._stall_flags = set()
+        self.safe = safe
 
     def seed_position(self):
         pos = query_positions(self.ser, self.verbose)
@@ -321,10 +356,23 @@ class RotorServer:
             pos["az"], ang_az if ang_az is not None else float("nan"),
             pos["el"], ang_el if ang_el is not None else float("nan")))
 
+    def _wait_el_complete(self):
+        # poll t until el reports Complete or the safety timeout expires
+        for _ in range(SAFE_POLL_MAX):
+            time.sleep(SAFE_POLL_INTERVAL)
+            mstat = query_motor_status(self.ser, self.verbose)
+            if mstat.get("el") == "Complete":
+                return True
+        return False
+
     def _issue_dual(self, steps_az, steps_el, target_el, el_start):
-        # el first; defer az only for bottom-start climbs exceeding the concurrent band
+        # safe mode: el runs to completion before az is touched; otherwise el first, timed defer for bottom-band climbs
         goto_steps(self.ser, MOTOR_EL, steps_el, self.verbose)
-        if el_start <= EL_CONCURRENT_MAX_DEG and (target_el - el_start) > EL_CONCURRENT_MAX_DEG:
+        if self.safe:
+            ok = self._wait_el_complete()
+            log("SAFE: el %s; issuing az" % ("complete" if ok else "TIMEOUT after %d polls" % SAFE_POLL_MAX))
+            goto_steps(self.ser, MOTOR_AZ, steps_az, self.verbose)
+        elif el_start <= EL_CONCURRENT_MAX_DEG and (target_el - el_start) > EL_CONCURRENT_MAX_DEG:
             self._pending_az = steps_az
             self._defer_time = time.time()
             log("DEFER: az write held %.1f s (el climb %.1f -> %.1f deg exceeds concurrent band)"
@@ -435,6 +483,18 @@ class RotorServer:
             ang_az = self.last_mount_az if self.last_mount_az is not None else 0.0
         if ang_el is None:
             ang_el = self.last_cmd_el if self.last_cmd_el is not None else 0.0
+        if self.last_cmd_az is not None and self._pending_az is None:
+            dev_az = abs(ang_az - self.last_cmd_az)
+            dev_el = abs((self.last_cmd_el if self.last_cmd_el is not None else ang_el) - ang_el)
+            if max(dev_az, dev_el) > QC_TOLERANCE_DEG:
+                mstat = query_motor_status(self.ser, self.verbose)
+                if mstat.get("az") == "Complete" and mstat.get("el") == "Complete":
+                    log("QC FAIL: cmd az %.2f el %.2f vs actual az %.2f el %.2f; re-issuing"
+                        % (self.last_cmd_az, self.last_cmd_el, ang_az, ang_el))
+                    steps_az = self.tables["az"].angle_to_steps(self.last_cmd_az)
+                    steps_el = self.tables["el"].angle_to_steps(self.last_cmd_el)
+                    if steps_az is not None and steps_el is not None:
+                        self._issue_dual(steps_az, steps_el, self.last_cmd_el, ang_el)
         client_az = (ang_az + HEADING_DEG) % 360.0
         return "%.3f\n%.3f\n" % (client_az, ang_el)
 
@@ -502,10 +562,19 @@ def main():
     srv_sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     try:
         enter_dcmc(ser, args.verbose)
-        pkg = probe_package(ser, args.verbose)
+        pkg, sk_spr = probe_package(ser, args.verbose)
         tables = load_tables(args.tables_dir, pkg, args.verbose)
+        safe = SAFE_POWER or args.safe
+        if safe:
+            log("SAFE POWER: sequential motor operation active (config=%s, --safe=%s)" % (SAFE_POWER, args.safe))
         server = RotorServer(ser, tables, args.verbose, park_az=PARK_AZ_DEG, park_el=PARK_EL_DEG,
-                             idle_park_sec=(0 if args.no_idle_park else IDLE_PARK_SEC))
+                             idle_park_sec=(0 if args.no_idle_park else IDLE_PARK_SEC), safe=safe)
+        if ZERO_SK_ON_START:
+            sk_steps = tables["sk"].angle_to_steps(SK_ZERO_ANGLE)
+            if sk_steps is None:
+                sys.exit("SK_ZERO_ANGLE %.2f outside skew table domain" % SK_ZERO_ANGLE)
+            goto_steps(ser, MOTOR_SK, sk_steps, args.verbose)
+            log("SKEW: %.2f deg -> motor %d steps %d issued at startup" % (SK_ZERO_ANGLE, MOTOR_SK, sk_steps))
         srv_sock.bind((args.address, args.port))
         srv_sock.listen(1)
         if args.park:
