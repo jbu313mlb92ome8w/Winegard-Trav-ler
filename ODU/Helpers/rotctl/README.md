@@ -13,10 +13,10 @@ While using the dcmc menu does allow for both elevation and azimuth moves to be 
 - EL_MAX_DEG = Safeguard maximum elevation degree. Must also be in atos csv file to go to value.
 
 ##### Tier 2 - Position Behavior: Tracking Feel and Idle Behavior
-- DEADBAND_DEG = Incremental degrees to go to.
-- QC_TOLERANCE_DEG = My attempt at doing some QC on the positions being processed.
-- PARK_AZ_DEG = Azimuth park position when no commands have been received after IDLE_PARK_SEC is met. Flag needed.
-- PARK_EL_DEG = Elevation park position when no commands have been received after IDLE_PARK_SEC is met. Flag needed.
+- DEADBAND_DEG = Minimum position change before a new move command is issued; requests smaller than this are ignored.
+- QC_TOLERANCE_DEG = Degrees of allowed deviation between commanded and actual position.
+- PARK_AZ_DEG = Azimuth park position when no commands have been received after IDLE_PARK_SEC is met. Flags --park/--no-idle-park needed.
+- PARK_EL_DEG = Elevation park position when no commands have been received after IDLE_PARK_SEC is met. Flags --park/--no-idle-park needed.
 - IDLE_PARK_SEC = Time to wait until moving to park position.
 - SK_ZERO_ANGLE = Useful if using an antenna that requires an offset from 0 position.
 - ZERO_SK_ON_START = True/False to enable setting the skew at every script start. It doesn't take much to manually/hand move/wind to change skew motor position.
