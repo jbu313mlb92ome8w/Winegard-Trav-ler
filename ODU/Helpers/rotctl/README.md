@@ -1,4 +1,4 @@
-#### Use
+## Use
 Method to control Trav'ler using the dcmc menu using the rotctl protocol that is widely used.<br>
 Currently meant to be used after ODU is fully booted. Designed around Method 4 on [Auto Home and Search](https://github.com/jbu313mlb92ome8w/Winegard-Trav-ler/wiki/Standard--ODU--Hardware--Auto-Home-and-Search); however, any of the methods that do not generate "??" and "SLK" in the dcmc menu will work. Method 1 or 2 is the easiest way to test out the script.
 The .csv files are required for operation. They are a part of ensuring safe movements made by programs that give position data/movements. Custom tables can be generated  (see atos_table.py) or the included can be modified to suite your needs.<br>
