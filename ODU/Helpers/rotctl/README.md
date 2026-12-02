@@ -48,7 +48,9 @@ Multiple layers of safeguards have been implemented, even at the cost of some VE
   - Skew: -90 to 90
     - No skew data is currently output by any known program. These are safe values though.
   - The tables are generated at 0.1 steps increments to help with rounding and best accuracy. 
-  - lg_*.csv if for LG models and sm_*.csv is for SM models. This matters do not misname custom atos tables.
+  - "lg_*.csv" if for LG models and "sm_*.csv" is for SM models. This matters do not misname custom atos tables.
+  - If the requested position is not in the table then the Trav'ler does not and can not go to the position.
+  - The atos command could be used directly per position request to avoid the need for the tables, but that would void this intentional safeguard.
 
 #### Limitations
 This script does not account for passes that cross the azimuth limits. That is a limit of receiving live position data from the controlling software. A software that preprocesses passes and then calculates the best start position to prevent or minimize azimuth resets needs to be used.
