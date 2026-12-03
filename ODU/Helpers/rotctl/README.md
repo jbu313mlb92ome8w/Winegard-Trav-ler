@@ -7,6 +7,7 @@ While using the dcmc menu does allow for both elevation and azimuth moves to be 
 ## Config
 #### Tier 1 - Pointing Geometry: Tuned per Install, Most Likely to Change
 - HEADING_DEG = True north heading. All azimuths are calculated with this. 
+  - Example: Dish moved to 5 degrees and compass reads 0 (true north). HEADING_DEG = 0 - 5 = -5.
 - AZ_MIN_DEG = Safeguard minimum azimuth degree. Must also be in atos csv file to go to value.
 - AZ_MAX_DEG = Safeguard maximum azimuth degree. Must also be in atos csv file to go to value.
 - EL_MIN_DEG = Safeguard minimum elevation degree. Must also be in atos csv file to go to value.
