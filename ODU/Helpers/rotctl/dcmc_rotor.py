@@ -12,30 +12,31 @@ import time
 from datetime import datetime, timezone
 
 # ---------------- [CONFIG] ----------------
-##### Tier 1 - Pointing Geometry: Tuned per Install, Most Likely to Change
-HEADING_DEG = 5.0
+#### Tier 1 - Pointing Geometry: Tuned per Install, Most Likely to Change
+# Dish moved to 5 degrees and compass reads 0 (true north). HEADING_DEG = 0 - 5 = -5.
+HEADING_DEG = -5.0
 AZ_MIN_DEG = 5.0
 AZ_MAX_DEG = 445.0
 EL_MIN_DEG = -5.0
 EL_MAX_DEG = 94.0
 
-##### Tier 2 - Position Behavior: Tracking Feel and Idle Behavior
+#### Tier 2 - Position Behavior: Tracking Feel and Idle Behavior
 DEADBAND_DEG = 0.25
 QC_TOLERANCE_DEG = 3.0
-PARK_AZ_DEG = 5
-PARK_EL_DEG = 15.0
+PARK_AZ_DEG = 11
+PARK_EL_DEG = 0
 IDLE_PARK_SEC = 300
 SK_ZERO_ANGLE = 0
 ZERO_SK_ON_START = True
 
-##### Tier 3 - Stall Avoidance: Measured Limits, Change Only if Stalling Occurs
+#### Tier 3 - Stall Avoidance: Measured Limits, Change Only if Stalling Occurs
 EL_CONCURRENT_MAX_DEG = 14.5
 START_GAP_SEC = 1.1
 SAFE_POWER = False
 SAFE_POLL_INTERVAL = 0.5
 SAFE_POLL_MAX = 240
 
-##### Tier 4 - Protocol Internals: Do NOT Edit Without Running the Test Campaigns
+#### Tier 4 - Protocol Internals: Do NOT Edit Without Running the Test Campaigns
 DCMC_ALLOWED = {"p", "s", "i", "t"}
 MOTOR_AZ = 0
 MOTOR_EL = 1
@@ -393,10 +394,11 @@ class RotorServer:
 
     def park_now(self, reason):
         # slew to the configured park position through the same clamps as tracking moves
-        if self.park_az is None or self.park_el is None:
-            log("PARK: requested (%s) but no park position configured" % reason)
+        mount_park_az = unwrap_az(self.park_az, self.last_mount_az if self.last_mount_az is not None else AZ_MIN_DEG)
+        if mount_park_az is None:
+            log("PARK: requested (%s) but park az %.2f has no winding inside az limits" % (reason, self.park_az))
             return
-        steps_az = self.tables["az"].angle_to_steps(min(max(self.park_az, AZ_MIN_DEG), AZ_MAX_DEG))
+        steps_az = self.tables["az"].angle_to_steps(mount_park_az)
         steps_el = self.tables["el"].angle_to_steps(min(max(self.park_el, EL_MIN_DEG), EL_MAX_DEG))
         if steps_az is None or steps_el is None:
             log("PARK: requested (%s) but park position outside table domain" % reason)
@@ -405,10 +407,11 @@ class RotorServer:
         if self._pending_az is not None:
             time.sleep(max(0.0, START_GAP_SEC - (time.time() - self._defer_time)))
             self._release_pending_az()
-        self.last_cmd_az = self.park_az
+        self.last_cmd_az = mount_park_az
         self.last_cmd_el = self.park_el
         self.parked = True
-        log("PARK (%s): az %.2f -> steps %d, el %.2f -> steps %d" % (reason, self.park_az, steps_az, self.park_el, steps_el))
+        log("PARK (%s): az %.2f compass -> mount %.2f steps %d, el %.2f -> steps %d"
+            % (reason, self.park_az, mount_park_az, steps_az, self.park_el, steps_el))
 
     def check_idle(self):
         # idle option: park after a configurable window of client silence
